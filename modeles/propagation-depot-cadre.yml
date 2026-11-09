@@ -11,6 +11,9 @@
 # qu'il vient d'écrire, seul moment où l'état final peut l'être — l'enregistrement
 # qu'il pousse, fait par le jeton de l'automatisation, ne déclenche aucun workflow.
 # Poussé par la clé de déploiement, il relance ce workflow, qui n'a plus rien à écrire.
+# Une branche principale qui refuse la poussée directe reçoit ces écritures par une
+# demande de fusion, ouverte sous l'identité de l'application de l'automatisation et
+# fusionnée d'elle-même une fois la vérification requise verte.
 name: Propagation des impacts
 
 on:
@@ -32,11 +35,12 @@ permissions:
   # Une branche protégée refuse le push direct de la propagation : elle ouvre
   # alors une demande de fusion.
   pull-requests: write
-  # Cette demande, ouverte par le jeton de l'automatisation, ne déclenche aucun
-  # workflow, ou un workflow qui attend une approbation manuelle : la propagation
-  # y publie elle-même le statut `verifier` qu'exige la branche principale, après
-  # avoir vérifié ce qu'elle a écrit, et lance la vérification quand le dépôt le
-  # permet.
+  # Sans l'application de l'automatisation, la demande est ouverte par le jeton
+  # du workflow : elle ne déclenche alors aucun workflow, ou un workflow qui
+  # attend une approbation manuelle. La propagation y publie elle-même le statut
+  # `verifier` qu'exige la branche principale, après avoir vérifié ce qu'elle a
+  # écrit, et lance la vérification quand le dépôt le permet. Sous l'identité de
+  # l'application, les contrôles tournent d'eux-mêmes et rien de cela n'est fait.
   statuses: write
   actions: write
 
@@ -89,3 +93,11 @@ jobs:
           # « Citer un autre référentiel »). Absent, leurs citations se disent
           # non vérifiées, sans rien faire échouer.
           jeton-referentiels-cites: ${{ secrets.SSK_CANON_JETON_CITES }}
+          # L'application de l'automatisation, sous laquelle s'ouvre la demande de
+          # propagation quand la branche principale refuse la poussée directe :
+          # ouverte par le jeton du workflow, ses contrôles attendraient une
+          # approbation humaine (RG-propagation-identite-dediee). Posées par
+          # outillage/application-propagation.sh ; absentes, la propagation se
+          # replie sur le jeton du workflow, et le dit.
+          application-id: ${{ vars.SSK_CANON_APP_ID }}
+          application-cle: ${{ secrets.SSK_CANON_APP_CLE }}
