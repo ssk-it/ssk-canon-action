@@ -371,11 +371,14 @@ runs:
           #    holds, and a failed verification stops the action before this
           #    point: a green status is never published for a failed
           #    propagation. Never on another commit or another pull request.
-          # 2. the verification workflow, launched on the branch, which gives
-          #    the real check where the repo's workflow accepts
-          #    `workflow_dispatch`. A repo whose workflows predate this launch
-          #    refuses it: we say so, without failing a propagation already
-          #    pushed.
+          # 2. the verification workflow, launched on the branch, so that its
+          #    result can be read before approving. On its own it does not
+          #    satisfy the required check: the pending `pull_request` run of
+          #    the same workflow, more recent on the same commit, hides it from
+          #    the pull request (images-build-cadrage#6, 11 November 2026) —
+          #    which is why means 1 exists. A repo whose workflows predate this
+          #    launch refuses it: we say so, without failing a propagation
+          #    already pushed.
           HEAD_SHA=$(git rev-parse HEAD)
           if gh api "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
                -f state=success \
