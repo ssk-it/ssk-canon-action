@@ -1,4 +1,5 @@
-// The diagrams of a specification — RG-verification-integrite, scoping 2026-074.
+// The diagrams of a specification — RG-verification-integrite, scopings
+// 2026-074 and 2026-077.
 //
 // A Mermaid block that the renderer cannot read, or that carries an HTML
 // entity, used to pass the check and only showed up when Skanon displayed it,
@@ -9,34 +10,65 @@
 // not carry the renderer, which depends on the medium. The caller gives the
 // parser — Mermaid under jsdom for the Action, the one Skanon already loads in
 // the browser —, the same engine, at the same version, as the one that draws.
+//
+// A diagram is written in Mermaid, or in DOT when its layout carries the
+// meaning (scoping 2026-077). Each block carries its language, and each
+// language is read by its own engine: Graphviz for DOT. The HTML entities are
+// Mermaid's fault only: DOT writes them in its HTML labels, and Graphviz
+// decodes them (decision 07).
 
 import { createError, createWarning } from './anomalies.mjs';
 
 // A fenced block, at the start of a line: an indented sample of Markdown that
-// shows a block is not one.
-const BLOC = /^```mermaid[ \t]*\n([\s\S]*?)^```[ \t]*$/gm;
+// shows a block is not one. ```graphviz is not a diagram: Skanon draws ```dot
+// only, the name GitHub colours (scoping 2026-077, decision 06).
+const BLOC = /^```(mermaid|dot)[ \t]*\n([\s\S]*?)^```[ \t]*$/gm;
+
+/** The languages a diagram is written in, and the engine that draws each. */
+export const LANGAGES = ['mermaid', 'dot'];
 
 // An HTML entity is shown as is, or escaped a second time; its « ; » ends the
 // statement of a sequence diagram. Mermaid's own codes (#60;) are not entities.
 const ENTITE = /&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#x[0-9A-Fa-f]+);/;
 
 function blocsDe(body) {
-  return [...String(body ?? '').matchAll(BLOC)].map((m) => m[1].replace(/\n$/, ''));
+  return [...String(body ?? '').matchAll(BLOC)].map((m) => ({ langue: m[1], texte: m[2].replace(/\n$/, '') }));
+}
+
+/** An HTML entity, a fault only in a Mermaid block. */
+function entiteDe(langue, texte) {
+  return langue === 'mermaid' ? (texte.match(ENTITE)?.[0] ?? null) : null;
 }
 
 /**
- * The Mermaid blocks of a loaded specification: rules, architecture
- * decisions and documents, scopings and their decisions. Each says where it
- * comes from and its rank there, from 1, as an author counts them; a block of
- * a scoping, or of one of its decisions, also names that scoping.
+ * The parser of a language. A function given alone is Mermaid's, as before
+ * DOT: Skanon gave one, and keeps reading the Mermaid blocks with it.
+ * Otherwise, one function per language: `{ mermaid, dot }`, either missing.
+ */
+function analyseurDe(analyser, langue) {
+  if (typeof analyser === 'function') return langue === 'mermaid' ? analyser : undefined;
+  return analyser?.[langue];
+}
+
+/** The first line of the renderer's message: the line at fault. The rest is a caret drawing, a list of expected tokens. */
+function premiereLigne(e) {
+  return String(e?.message ?? e).split('\n')[0].trim();
+}
+
+/**
+ * The diagram blocks — Mermaid and DOT — of a loaded specification: rules,
+ * architecture decisions and documents, scopings and their decisions. Each
+ * says where it comes from, its rank there among the diagrams, from 1, as an
+ * author counts them, and its language; a block of a scoping, or of one of its
+ * decisions, also names that scoping.
  *
- * @returns {{source: string, rang: number, texte: string, cadrage?: string}[]}
+ * @returns {{source: string, rang: number, langue: 'mermaid' | 'dot', texte: string, cadrage?: string}[]}
  */
 export function extraireDiagrammes(repo) {
   const diagrammes = [];
   const ajouter = (source, body, cadrage) =>
-    blocsDe(body).forEach((texte, i) =>
-      diagrammes.push({ source, rang: i + 1, texte, ...(cadrage ? { cadrage } : {}) }));
+    blocsDe(body).forEach(({ langue, texte }, i) =>
+      diagrammes.push({ source, rang: i + 1, langue, texte, ...(cadrage ? { cadrage } : {}) }));
 
   for (const collection of ['rules', 'decisions', 'architecture'])
     for (const [id, e] of repo[collection] ?? []) ajouter(e.path ?? id, e.body);
@@ -64,39 +96,40 @@ function gravite(diagramme, livres) {
   return diagramme.cadrage && !livres.has(diagramme.cadrage) ? createError : createWarning;
 }
 
-/** The HTML entities in diagrams, checked without a renderer. */
+/** The HTML entities in Mermaid diagrams, checked without a renderer. */
 export function verifierEntites(repo, { livres = new Set() } = {}) {
   const anomalies = [];
   for (const d of extraireDiagrammes(repo)) {
-    const trouve = d.texte.match(ENTITE);
-    if (trouve)
-      anomalies.push(gravite(d, livres)('diagramme-entite-html', { source: d.source, rang: d.rang, entite: trouve[0] }));
+    const entite = entiteDe(d.langue, d.texte);
+    if (entite)
+      anomalies.push(gravite(d, livres)('diagramme-entite-html', { source: d.source, rang: d.rang, entite }));
   }
   return anomalies;
 }
 
 /**
- * The diagrams the given parser refuses. `analyser(texte)` resolves for a
- * readable diagram and rejects otherwise, with the renderer's message. Without
- * a parser, nothing is checked: a caller that has none says nothing rather
- * than a guess. Every block is parsed, so that one run tells every fault.
+ * The diagrams the given parsers refuse. A parser resolves for a readable
+ * diagram and rejects otherwise, with the renderer's message. `analyser` is
+ * either one parser per language, `{ mermaid, dot }`, or a single function,
+ * then Mermaid's — as before DOT. A language without a parser is not checked:
+ * a caller that has none says nothing rather than a guess. Every block is
+ * parsed, so that one run tells every fault.
  *
  * `livres` carries the delivered scopings, as for `checkRepo`: only a block of
  * a scoping under review is an error.
  *
- * @param {{analyser?: (texte: string) => Promise<unknown>, livres?: Set<string>}} [options]
+ * @param {{analyser?: Analyseur | {mermaid?: Analyseur, dot?: Analyseur}, livres?: Set<string>}} [options]
+ * @typedef {(texte: string) => Promise<unknown>} Analyseur
  */
 export async function verifierDiagrammes(repo, { analyser, livres = new Set() } = {}) {
-  if (!analyser) return [];
   const anomalies = [];
   for (const d of extraireDiagrammes(repo)) {
+    const lire = analyseurDe(analyser, d.langue);
+    if (!lire) continue;
     try {
-      await analyser(d.texte);
+      await lire(d.texte);
     } catch (e) {
-      // The first line of the renderer's message says the line at fault; the
-      // rest is a caret drawing and a list of expected tokens.
-      const erreur = String(e?.message ?? e).split('\n')[0].trim();
-      anomalies.push(gravite(d, livres)('diagramme-illisible', { source: d.source, rang: d.rang, erreur }));
+      anomalies.push(gravite(d, livres)('diagramme-illisible', { source: d.source, rang: d.rang, langue: d.langue, erreur: premiereLigne(e) }));
     }
   }
   return anomalies;
@@ -106,17 +139,19 @@ export async function verifierDiagrammes(repo, { analyser, livres = new Set() } 
 
 /**
  * The blocks that changed between two versions of a file, when nothing else
- * did: same text outside the blocks, same number of blocks. Returns `null`
- * otherwise — the change is then a modification of the file, not a retouch of
- * its diagrams (RG-cadrage-livre-immuable).
+ * did: same text outside the blocks, same number of blocks, each in the same
+ * language. Returns `null` otherwise — the change is then a modification of the
+ * file, not a retouch of its diagrams (RG-cadrage-livre-immuable).
  *
- * @returns {{rang: number, avant: string, apres: string}[] | null}
+ * @returns {{rang: number, langue: 'mermaid' | 'dot', avant: string, apres: string}[] | null}
  */
 export function comparerBlocs(avant, apres) {
   const decouper = (texte) => {
     const blocs = [];
-    const gabarit = String(texte ?? '').replace(BLOC, (tout, contenu) => {
-      blocs.push(contenu.replace(/\n$/, ''));
+    // The opening fence stays in the template: a block that changes language
+    // changes the text outside the blocks.
+    const gabarit = String(texte ?? '').replace(BLOC, (tout, langue, contenu) => {
+      blocs.push({ langue, texte: contenu.replace(/\n$/, '') });
       const debut = tout.indexOf('\n') + 1;
       return tout.slice(0, debut) + '\u0000\n' + tout.slice(debut + contenu.length);
     });
@@ -125,38 +160,42 @@ export function comparerBlocs(avant, apres) {
   const a = decouper(avant);
   const b = decouper(apres);
   if (a.gabarit !== b.gabarit || a.blocs.length !== b.blocs.length) return null;
-  return a.blocs.flatMap((texte, i) =>
-    texte === b.blocs[i] ? [] : [{ rang: i + 1, avant: texte, apres: b.blocs[i] }]);
+  return a.blocs.flatMap(({ langue, texte }, i) =>
+    texte === b.blocs[i].texte ? [] : [{ rang: i + 1, langue, avant: texte, apres: b.blocs[i].texte }]);
 }
 
 /**
  * Judges the retouched blocks of a catch-up: each must have been faulty, and
- * must no longer be. Faulty means carrying an HTML entity, or refused by the
- * given parser. Without a parser, only the entities are judged: a block
- * without one, before or after, is left to the step that has the parser.
+ * must no longer be. Faulty means a Mermaid block carrying an HTML entity, or
+ * a block refused by the parser of its language — given as for
+ * `verifierDiagrammes`. Without that parser, only the entities are judged: a
+ * block without one, before or after, is left to the step that has the parser.
+ * A retouch without a language is a Mermaid one, as before DOT.
  *
- * @param {{cadrage: string, chemin: string, rang: number, avant: string, apres: string}[]} retouches
- * @param {{analyser?: (texte: string) => Promise<unknown>}} [options]
+ * @param {{cadrage: string, chemin: string, rang: number, langue?: 'mermaid' | 'dot', avant: string, apres: string}[]} retouches
+ * @param {{analyser?: Analyseur | {mermaid?: Analyseur, dot?: Analyseur}}} [options]
  */
 export async function jugerRetouches(retouches, { analyser } = {}) {
-  const faute = async (texte) => {
-    const entite = texte.match(ENTITE);
-    if (entite) return entite[0];
-    if (!analyser) return null;
-    try {
-      await analyser(texte);
-      return null;
-    } catch (e) {
-      return String(e?.message ?? e).split('\n')[0].trim();
-    }
-  };
   const anomalies = [];
   for (const r of retouches) {
+    const langue = r.langue ?? 'mermaid';
+    const lire = analyseurDe(analyser, langue);
+    const faute = async (texte) => {
+      const entite = entiteDe(langue, texte);
+      if (entite) return entite;
+      if (!lire) return null;
+      try {
+        await lire(texte);
+        return null;
+      } catch (e) {
+        return premiereLigne(e);
+      }
+    };
     const params = { cadrage: r.cadrage, source: r.chemin, rang: r.rang };
     const avant = await faute(r.avant);
     // Without a parser, a block with no entity before cannot be told faulty
     // or readable: the judgement is left to the step that has one.
-    if (avant === null && analyser) anomalies.push(createError('rattrapage-bloc-lisible', params));
+    if (avant === null && lire) anomalies.push(createError('rattrapage-bloc-lisible', params));
     const apres = await faute(r.apres);
     if (apres !== null) anomalies.push(createError('rattrapage-encore-fautif', { ...params, faute: apres }));
   }
@@ -169,9 +208,9 @@ export async function jugerRetouches(retouches, { analyser } = {}) {
  */
 export function jugerEntitesDesRetouches(retouches) {
   return retouches.flatMap((r) => {
-    const entite = r.apres.match(ENTITE);
+    const entite = entiteDe(r.langue ?? 'mermaid', r.apres);
     return entite
-      ? [createError('rattrapage-encore-fautif', { cadrage: r.cadrage, source: r.chemin, rang: r.rang, faute: entite[0] })]
+      ? [createError('rattrapage-encore-fautif', { cadrage: r.cadrage, source: r.chemin, rang: r.rang, faute: entite })]
       : [];
   });
 }

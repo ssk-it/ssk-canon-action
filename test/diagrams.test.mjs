@@ -153,7 +153,7 @@ await test('a block the parser refuses is an error, with its message', async () 
   const anomalies = await verifierDiagrammes(repo({ cadrage: `${bloc(FLUX)}\n\n${bloc('flowchart LR\n    A -- B')}` }), { analyser: refuseSansFleche });
   equal(codes(anomalies), ['diagramme-illisible']);
   equal(anomalies[0].gravite, 'erreur');
-  equal(anomalies[0].params, { source: 'cadrages/2026-001/cadrage.md', rang: 2, erreur: 'Parse error on line 2:' });
+  equal(anomalies[0].params, { source: 'cadrages/2026-001/cadrage.md', rang: 2, langue: 'mermaid', erreur: 'Parse error on line 2:' });
   isTrue(formaterAnomalie(anomalies[0], 'fr').includes('Parse error on line 2'), formaterAnomalie(anomalies[0], 'fr'));
 });
 
@@ -178,6 +178,77 @@ await test('every block is parsed, not only up to the first refusal', async () =
   const anomalies = await verifierDiagrammes(repo({ regle: `${bloc('a')}\n${bloc('b')}`, decision: bloc('c') }), { analyser });
   equal(seen, ['a', 'b', 'c']);
   equal(anomalies.length, 3);
+});
+
+// --- DOT, drawn by Graphviz — scoping 2026-077 ---
+//
+// A diagram whose layout carries the meaning is written in DOT. Each block
+// says its language; each language is read by its own engine, given by the
+// caller; the HTML entities are Mermaid's fault only — DOT writes them in its
+// HTML labels, and Graphviz decodes them.
+
+const dot = (texte) => '```dot\n' + texte + '\n```';
+const GRAPHE = 'digraph g {\n  a [label=<<b>a</b> &amp; &lt;b&gt;>];\n  a -> b;\n}';
+
+await test('each block carries its language, ranked with the others of its source', () => {
+  const r = repo({ cadrage: `${bloc(FLUX)}\n\n${dot(GRAPHE)}` });
+  equal(
+    extraireDiagrammes(r).map((d) => [d.source, d.rang, d.langue, d.texte]),
+    [
+      ['cadrages/2026-001/cadrage.md', 1, 'mermaid', FLUX],
+      ['cadrages/2026-001/cadrage.md', 2, 'dot', GRAPHE],
+    ],
+  );
+});
+
+await test('a graphviz block, or a dot-something one, is not a diagram', () => {
+  equal(extraireDiagrammes(repo({ regle: '```graphviz\ndigraph { a }\n```\n\n```dotenv\nA=1\n```' })), []);
+});
+
+await test('an HTML entity in a DOT block is not reported', () => {
+  const { anomalies } = checkRepo(repo({ cadrage: dot(GRAPHE) }));
+  isTrue(!codes(anomalies).includes('diagramme-entite-html'), JSON.stringify(codes(anomalies)));
+});
+
+await test('each language is read by its own parser', async () => {
+  const lus = [];
+  const analyser = {
+    mermaid: async (texte) => { lus.push(['mermaid', texte]); },
+    dot: async (texte) => { lus.push(['dot', texte]); throw new Error("syntax error in line 1 near '}'\nsuite"); },
+  };
+  const anomalies = await verifierDiagrammes(repo({ cadrage: `${bloc(FLUX)}\n\n${dot('digraph {')}` }), { analyser });
+  equal(lus, [['mermaid', FLUX], ['dot', 'digraph {']]);
+  equal(codes(anomalies), ['diagramme-illisible']);
+  equal(anomalies[0].gravite, 'erreur');
+  equal(anomalies[0].params, { source: 'cadrages/2026-001/cadrage.md', rang: 2, langue: 'dot', erreur: "syntax error in line 1 near '}'" });
+});
+
+await test('the message names the engine that refused, in both languages', () => {
+  const a = (langue) => ({ code: 'diagramme-illisible', gravite: 'erreur', params: { source: 's.md', rang: 1, langue, erreur: 'e' } });
+  for (const l of ['fr', 'en']) {
+    isTrue(formaterAnomalie(a('dot'), l).includes('Graphviz'), formaterAnomalie(a('dot'), l));
+    isTrue(formaterAnomalie(a('mermaid'), l).includes('Mermaid'), formaterAnomalie(a('mermaid'), l));
+    // an anomaly coded before DOT, without its language, stays Mermaid's
+    const ancienne = { code: 'diagramme-illisible', gravite: 'erreur', params: { source: 's.md', rang: 1, erreur: 'e' } };
+    isTrue(formaterAnomalie(ancienne, l).includes('Mermaid'), formaterAnomalie(ancienne, l));
+  }
+});
+
+// Skanon gives a function, Mermaid's: it keeps reading only the Mermaid blocks.
+await test('a parser given as a function reads only the Mermaid blocks', async () => {
+  const lus = [];
+  const anomalies = await verifierDiagrammes(repo({ cadrage: `${bloc(FLUX)}\n\n${dot('digraph {')}` }), {
+    analyser: async (texte) => { lus.push(texte); },
+  });
+  equal(lus, [FLUX]);
+  equal(anomalies, []);
+});
+
+await test('a language without a parser is not checked', async () => {
+  const anomalies = await verifierDiagrammes(repo({ cadrage: `${bloc('x')}\n\n${dot('digraph {')}` }), {
+    analyser: { dot: async () => { throw new Error('non'); } },
+  });
+  equal(anomalies.map((a) => a.params.langue), ['dot']);
 });
 
 console.log(`${passed} passed, ${failures.length} failure(s)`);
