@@ -22,16 +22,20 @@ règle inexistante, un énoncé manquant pour une création ou une modification,
 rattachement vers une entité inconnue, une règle abrogée par un cadrage non
 livré.
 
-Elle lit aussi **les diagrammes** (cadrage 2026-074) : chaque bloc ` ```mermaid `
-des règles, des décisions, des documents d'architecture, des cadrages et de leurs
-décisions. Un bloc que Mermaid ne sait pas lire, ou qui porte une entité HTML
-(`&lt;`, `&gt;`…), est refusé — dans un cadrage qui n'est pas encore livré. Ailleurs,
+Elle lit aussi **les diagrammes** (cadrages 2026-074 et 2026-077) : chaque bloc
+` ```mermaid ` ou ` ```dot ` des règles, des décisions, des documents
+d'architecture, des cadrages et de leurs décisions. Un bloc que son moteur ne
+sait pas lire — Mermaid, ou Graphviz pour DOT —, ou un bloc Mermaid qui porte une
+entité HTML (`&lt;`, `&gt;`…), est refusé — dans un cadrage qui n'est pas encore
+livré. DOT, lui, emploie les entités dans ses étiquettes HTML (`label=<…>`), et
+Graphviz les lit ; un avertissement de Graphviz ne bloque pas. Un bloc
+` ```graphviz ` n'est pas un diagramme. Ailleurs,
 il est signalé sans bloquer : le document qu'un cadrage a projeté ne change qu'à
 la fusion d'un autre cadrage, et un cadrage livré ne se rattrape que par une
 demande qui ne réécrit que ses blocs fautifs (cadrage 2026-076). Rien d'autre ne
 doit changer sous son répertoire ; chaque bloc retouché doit avoir été fautif sur
-la branche principale, et se lire désormais. Mermaid y est à la
-version qui dessine dans Skanon, et tourne dans une étape à part de l'action,
+la branche principale, et se lire désormais. Mermaid et Graphviz y sont à la
+version qui dessine dans Skanon, et tournent dans une étape à part de l'action,
 sans jeton dans son environnement (ADR-langage-de-diagramme). Pour des chevrons
 dans un libellé, écrire `‹ ›`, ou une entité de Mermaid : `#60;` pour `<`, `#62;`
 pour `>`.

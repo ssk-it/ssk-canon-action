@@ -140,32 +140,50 @@ export function checkRepo(
   options?: OptionsVerification,
 ): ResultatVerification;
 
-/** A Mermaid block of the specification, where it comes from and its rank there, from 1. */
+/** A language a diagram is written in: Mermaid, or DOT — scoping 2026-077. */
+export type LangageDeDiagramme = 'mermaid' | 'dot';
+
+/**
+ * A diagram block of the specification, where it comes from, its rank there
+ * among the diagrams, from 1, and its language.
+ */
 export interface Diagramme {
   readonly source: string;
   readonly rang: number;
+  readonly langue: LangageDeDiagramme;
   readonly texte: string;
+  /** The scoping the block belongs to, for a block of a scoping or of one of its decisions. */
+  readonly cadrage?: string;
 }
 
+/** A parser: resolves for a readable diagram, rejects with the renderer's message otherwise. */
+export type AnalyseurDeDiagramme = (texte: string) => Promise<unknown>;
+
 /**
- * The Mermaid blocks of a loaded specification: rules, architecture decisions
- * and documents, scopings and their decisions — scoping 2026-074.
+ * The diagram blocks — ```mermaid and ```dot — of a loaded specification:
+ * rules, architecture decisions and documents, scopings and their decisions —
+ * scopings 2026-074 and 2026-077. A ```graphviz block is not a diagram.
  */
 export function extraireDiagrammes(repo: RepoVerifiable): Diagramme[];
 
 /**
- * The diagrams the given parser refuses, as `diagramme-illisible` errors.
+ * The diagrams the given parsers refuse, as `diagramme-illisible` errors,
+ * whose parameters name the block's `langue`.
  *
- * `analyser` resolves for a readable diagram and rejects otherwise, with the
- * renderer's message: Skanon gives the Mermaid it draws with, so that it
- * reports while the author writes what the check will refuse. Without a parser,
- * nothing is checked. HTML entities are checked by `checkRepo` itself. The
- * statements of a scoping may be given as `enonces`, as for `checkRepo`.
+ * `analyser` gives one parser per language — Skanon gives the engines it draws
+ * with, so that it reports while the author writes what the check will refuse.
+ * A single function, as before DOT, is Mermaid's parser: the DOT blocks are
+ * then not read. A language without a parser is not checked. HTML entities are
+ * checked by `checkRepo` itself, in Mermaid blocks only: DOT uses them in its
+ * labels. The statements of a scoping may be given as `enonces`, as for
+ * `checkRepo`.
  */
 export function verifierDiagrammes(
   repo: RepoVerifiable,
   options?: {
-    readonly analyser?: (texte: string) => Promise<unknown>;
+    readonly analyser?:
+      | AnalyseurDeDiagramme
+      | { readonly [L in LangageDeDiagramme]?: AnalyseurDeDiagramme };
     /**
      * The scopings considered delivered, as for `checkRepo`: only a block of a
      * scoping not yet delivered is an error, the others are warnings.

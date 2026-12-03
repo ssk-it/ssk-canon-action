@@ -115,20 +115,33 @@ YAML : après avoir changé `src/noms.mjs`, le recopier dans les deux skills.
 
 `checkRepo` signale les entités HTML dans un bloc ` ```mermaid ` sans moteur de
 rendu. La syntaxe, elle, demande le moteur : `verifierDiagrammes(repo, { analyser,
-livres })` la contrôle avec la fonction que l'appelant lui donne, qui se résout
-pour un diagramme lisible et se rejette sinon (cadrage 2026-074). Skanon lui
-passe le Mermaid qui dessine, et signale ainsi à la rédaction ce que la
-vérification refusera :
+livres })` la contrôle avec les analyseurs que l'appelant lui donne, un par
+langage, chacun se résolvant pour un diagramme lisible et se rejetant sinon
+(cadrages 2026-074 et 2026-077). Skanon lui passe les moteurs qui dessinent, et
+signale ainsi à la rédaction ce que la vérification refusera :
 
 ```js
 import mermaid from 'mermaid';
+import { instance } from '@viz-js/viz';
 import { verifierDiagrammes } from '@ssk-it/canon-check';
 
+const viz = await instance();
 const anomalies = await verifierDiagrammes(referentiel, {
-  analyser: (texte) => mermaid.parse(texte),
+  analyser: {
+    mermaid: (texte) => mermaid.parse(texte),
+    dot: async (texte) => {
+      const rendu = viz.render(texte, { format: 'svg' });
+      if (rendu.status === 'failure')
+        throw new Error(rendu.errors.find((e) => e.level === 'error')?.message);
+    },
+  },
   livres,
 });
 ```
 
-Seul un bloc d'un cadrage non livré est une erreur ; ailleurs, un avertissement.
+Un langage sans analyseur n'est pas contrôlé. Une fonction seule, comme avant
+DOT, reste l'analyseur de Mermaid : les blocs DOT ne sont alors pas lus. Chaque
+diagramme d'`extraireDiagrammes` porte son `langue` (`mermaid` ou `dot`), et
+l'anomalie `diagramme-illisible` le reprend dans ses paramètres. Seul un bloc
+d'un cadrage non livré est une erreur ; ailleurs, un avertissement.
 

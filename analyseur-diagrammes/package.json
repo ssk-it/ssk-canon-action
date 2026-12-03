@@ -1,0 +1,11 @@
+{
+  "name": "ssk-canon-analyseur-diagrammes",
+  "private": true,
+  "type": "module",
+  "description": "Les analyseurs des diagrammes de l'Action — Mermaid sous jsdom (cadrage 2026-074), Graphviz en WebAssembly (cadrage 2026-077). Chacun à la version qu'emploie Skanon : la vérification lit avec le moteur qui dessine.",
+  "dependencies": {
+    "@viz-js/viz": "3.31.0",
+    "jsdom": "30.1.3",
+    "mermaid": "12.3.0"
+  }
+}

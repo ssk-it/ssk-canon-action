@@ -77,16 +77,25 @@ The skills' scripts run with nothing installed: `cadrage-canon` and `consulter-r
 
 ## Diagrams
 
-`checkRepo` reports HTML entities in a ` ```mermaid ` block without a renderer. The syntax needs the renderer: `verifierDiagrammes(repo, { analyser, livres })` checks it with the function the caller gives, which resolves for a readable diagram and rejects otherwise (scoping 2026-074). Skanon gives it the Mermaid that draws, and so reports while the author writes what the check will refuse:
+`checkRepo` reports HTML entities in a ` ```mermaid ` block without a renderer. The syntax needs the renderer: `verifierDiagrammes(repo, { analyser, livres })` checks it with the parsers the caller gives, one per language, each resolving for a readable diagram and rejecting otherwise (scopings 2026-074 and 2026-077). Skanon gives it the engines that draw, and so reports while the author writes what the check will refuse:
 
 ```js
 import mermaid from 'mermaid';
+import { instance } from '@viz-js/viz';
 import { verifierDiagrammes } from '@ssk-it/canon-check';
 
+const viz = await instance();
 const anomalies = await verifierDiagrammes(specification, {
-  analyser: (text) => mermaid.parse(text),
+  analyser: {
+    mermaid: (text) => mermaid.parse(text),
+    dot: async (text) => {
+      const result = viz.render(text, { format: 'svg' });
+      if (result.status === 'failure')
+        throw new Error(result.errors.find((e) => e.level === 'error')?.message);
+    },
+  },
   livres,
 });
 ```
 
-Only a block of a scoping not yet delivered is an error; elsewhere, a warning.
+A language without a parser is not checked. A single function, as before DOT, remains Mermaid's parser: the DOT blocks are then not read. Each diagram of `extraireDiagrammes` carries its `langue` (`mermaid` or `dot`), and the `diagramme-illisible` anomaly repeats it in its parameters. Only a block of a scoping not yet delivered is an error; elsewhere, a warning.

@@ -22,11 +22,12 @@ jobs:
       - name: Tester le propagateur
         run: npm test
 
-      # The Action's diagram parser, on the real Mermaid — scoping 2026-074.
+      # The Action's diagram parsers, on the real Mermaid and the real Graphviz —
+      # scopings 2026-074 and 2026-077.
       - name: Tester l'analyseur des diagrammes
         run: |
-          npm ci --prefix analyseur-mermaid
-          node analyseur-mermaid/analyseur.test.mjs
+          npm ci --prefix analyseur-diagrammes
+          node analyseur-diagrammes/analyseur.test.mjs
 
       - name: Vérifier l'intégrité de la fixture
         run: npm run check

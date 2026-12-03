@@ -1,9 +1,10 @@
 // Checks the syntax of the diagrams of a specification — RG-verification-integrite,
-// scoping 2026-074. Run by the Action in a step of its own, with no token in
-// its environment (decision 03): Mermaid's parser carries known
+// scopings 2026-074 and 2026-077: the Mermaid blocks by Mermaid, the DOT blocks
+// by Graphviz. Run by the Action in a step of its own, with no token in its
+// environment (2026-074, decision 03): Mermaid's parser carries known
 // vulnerabilities, accepted for text written by chosen authors.
 //
-//   node analyseur-mermaid/verifier.mjs <specification> [--base <référence>]
+//   node analyseur-diagrammes/verifier.mjs <specification> [--base <référence>]
 //
 // Only a block of a scoping not yet delivered blocks, or a block a catch-up
 // retouches in a delivered one; the others are reported as warnings. The delivered scopings are read on the base, origin/main by
@@ -15,7 +16,7 @@ import { verifierDiagrammes, jugerRetouches } from '../src/diagrammes.mjs';
 import { enTexte } from '../src/anomalies.mjs';
 import { languageOf } from '../src/check.mjs';
 import { listDeliveredScopings, listerRetouches } from '../src/delivery.mjs';
-import { creerAnalyseur } from './analyseur.mjs';
+import { creerAnalyseurs } from './analyseur.mjs';
 
 const args = process.argv.slice(2);
 const i = args.indexOf('--base');
@@ -24,7 +25,7 @@ const racine = args.find((a, j) => !a.startsWith('--') && (i === -1 || j !== i +
 
 const repo = loadRepo(racine);
 const livres = listDeliveredScopings(racine, base, repo.noms.dossiers.cadrages) ?? new Set();
-const analyser = await creerAnalyseur();
+const analyser = await creerAnalyseurs();
 // A catch-up of a delivered scoping (scoping 2026-076): each retouched block
 // must have been faulty on the base, and must read now. The check judges the
 // rest of the boundary — nothing changed outside the blocks.

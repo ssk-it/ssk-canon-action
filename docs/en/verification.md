@@ -18,17 +18,20 @@
 
 What it catches, which the format alone does not guarantee: an impact on a rule that does not exist, a missing statement for a creation or a modification, a link to an unknown entity, a rule repealed by an undelivered cadrage.
 
-It also reads **the diagrams** (scoping 2026-074): each ` ```mermaid ` block of
-rules, decisions, architecture documents, scopings and their decisions. A block
-Mermaid cannot read, or that carries an HTML entity (`&lt;`, `&gt;`…), is
-refused — in a scoping not yet delivered. Elsewhere it is reported without
+It also reads **the diagrams** (scopings 2026-074 and 2026-077): each
+` ```mermaid ` or ` ```dot ` block of rules, decisions, architecture documents,
+scopings and their decisions. A block its engine cannot read — Mermaid, or
+Graphviz for DOT —, or a Mermaid block that carries an HTML entity (`&lt;`,
+`&gt;`…), is refused — in a scoping not yet delivered. DOT uses entities in its
+HTML labels (`label=<…>`), and Graphviz reads them; a Graphviz warning does not
+block. A ` ```graphviz ` block is not a diagram. Elsewhere it is reported without
 blocking: the document a scoping projected only changes when another scoping is
 merged, and a delivered scoping is only caught up by a pull request that
 rewrites nothing but its faulty blocks (scoping 2026-076). Nothing else may
 change under its folder; each retouched block must have been faulty on the main
-branch, and must read now. Mermaid is at the version that
-draws in Skanon, and runs in a separate step of the action, with no token in its
-environment (ADR-langage-de-diagramme). For angle brackets in a label, write
+branch, and must read now. Mermaid and Graphviz are at the version that
+draws in Skanon, and run in a separate step of the action, with no token in
+their environment (ADR-langage-de-diagramme). For angle brackets in a label, write
 `‹ ›`, or a Mermaid entity: `#60;` for `<`, `#62;` for `>`.
 
 It also checks the `identite/` directory, where a référentiel can hold its project's visual identity. Nothing declares it: the file names are authoritative, and a misnamed file would otherwise be ignored silently.

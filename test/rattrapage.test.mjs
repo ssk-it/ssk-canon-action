@@ -13,7 +13,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { comparerBlocs, jugerRetouches } from '../src/diagrammes.mjs';
+import { comparerBlocs, jugerRetouches, jugerEntitesDesRetouches } from '../src/diagrammes.mjs';
 import { listerRetouches } from '../src/delivery.mjs';
 import { check } from '../src/check.mjs';
 import { formaterAnomalie } from '../src/anomalies.mjs';
@@ -50,7 +50,7 @@ const LISIBLE = 'flowchart LR\n    C --> D';
 await test('only the blocks that changed are given, with their rank', () => {
   const avant = `Texte.\n\n${bloc(LISIBLE)}\n\nSuite.\n\n${bloc(FAUTIF)}\n`;
   const apres = `Texte.\n\n${bloc(LISIBLE)}\n\nSuite.\n\n${bloc(CORRIGE)}\n`;
-  equal(comparerBlocs(avant, apres), [{ rang: 2, avant: FAUTIF, apres: CORRIGE }]);
+  equal(comparerBlocs(avant, apres), [{ rang: 2, langue: 'mermaid', avant: FAUTIF, apres: CORRIGE }]);
 });
 
 await test('a change outside the blocks is not a retouch', () => {
@@ -62,6 +62,47 @@ await test('a block added or removed is not a retouch', () => {
   const avant = `Texte.\n\n${bloc(FAUTIF)}\n`;
   equal(comparerBlocs(avant, `Texte.\n\n${bloc(CORRIGE)}\n\n${bloc(LISIBLE)}\n`), null);
   equal(comparerBlocs(avant, 'Texte.\n\n\n'), null);
+});
+
+// --- DOT blocks — scoping 2026-077 ---
+
+const dot = (texte) => '```dot\n' + texte + '\n```';
+const DOT_FAUTIF = 'digraph g {\n  a -> ;\n}';
+const DOT_CORRIGE = 'digraph g {\n  a -> b;\n}';
+
+await test('a DOT block is compared too, with its language and its rank among the diagrams', () => {
+  const avant = `Texte.\n\n${bloc(LISIBLE)}\n\n${dot(DOT_FAUTIF)}\n`;
+  const apres = `Texte.\n\n${bloc(LISIBLE)}\n\n${dot(DOT_CORRIGE)}\n`;
+  equal(comparerBlocs(avant, apres), [{ rang: 2, langue: 'dot', avant: DOT_FAUTIF, apres: DOT_CORRIGE }]);
+});
+
+await test('a block that changes language is not a retouch', () => {
+  equal(comparerBlocs(`${bloc(FAUTIF)}\n`, `${dot(DOT_CORRIGE)}\n`), null);
+});
+
+const graphviz = async (texte) => {
+  if (/->\s*;/.test(texte)) throw new Error("syntax error in line 2 near ';'");
+};
+
+await test('a faulty DOT block that now reads passes, by its own parser', async () => {
+  const retouches = [{ cadrage: '2026-001', chemin: 'c.md', rang: 1, langue: 'dot', avant: DOT_FAUTIF, apres: DOT_CORRIGE }];
+  equal(await jugerRetouches(retouches, { analyser: { dot: graphviz } }), []);
+});
+
+await test('a DOT block that read, or still fails, is refused', async () => {
+  const lisible = [{ cadrage: '2026-001', chemin: 'c.md', rang: 1, langue: 'dot', avant: DOT_CORRIGE, apres: 'digraph g { a -> c; }' }];
+  equal((await jugerRetouches(lisible, { analyser: { dot: graphviz } })).map((a) => a.code), ['rattrapage-bloc-lisible']);
+  const fautif = [{ cadrage: '2026-001', chemin: 'c.md', rang: 1, langue: 'dot', avant: DOT_FAUTIF, apres: 'digraph g {\n  b -> ;\n}' }];
+  equal((await jugerRetouches(fautif, { analyser: { dot: graphviz } })).map((a) => [a.code, a.params.faute]), [['rattrapage-encore-fautif', "syntax error in line 2 near ';'"]]);
+});
+
+await test('an HTML entity is no fault of a DOT block', async () => {
+  const avecEntite = 'digraph g {\n  a [label=<&lt;b&gt;>];\n}';
+  const retouches = [{ cadrage: '2026-001', chemin: 'c.md', rang: 1, langue: 'dot', avant: DOT_FAUTIF, apres: avecEntite }];
+  equal(await jugerRetouches(retouches, { analyser: { dot: graphviz } }), []);
+  // without a DOT parser, nothing is judged — not even the entity
+  equal(await jugerRetouches(retouches), []);
+  equal(jugerEntitesDesRetouches(retouches), []);
 });
 
 // --- the judgement of the retouched blocks, by the given parser ---
@@ -161,7 +202,7 @@ await dansUnDepot('a retouch of a faulty block is not a modification of the deli
   isTrue(!codes(anomalies).includes('cadrage-livre-modifie'), JSON.stringify(anomalies));
   isTrue(!anomalies.some((a) => a.gravite === 'erreur'), JSON.stringify(anomalies));
   equal(listerRetouches(root, base, new Set(['2026-001'])).retouches, [
-    { cadrage: '2026-001', chemin: 'cadrages/2026-001/cadrage.md', rang: 1, avant: FAUTIF, apres: CORRIGE },
+    { cadrage: '2026-001', chemin: 'cadrages/2026-001/cadrage.md', rang: 1, langue: 'mermaid', avant: FAUTIF, apres: CORRIGE },
   ]);
 });
 
