@@ -12,7 +12,7 @@
  */
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join, resolve, basename } from 'node:path';
+import { join, resolve, basename, dirname } from 'node:path';
 import { lireNoms, nomsDeclares } from './config-noms.mjs';
 
 const racine = resolve(process.argv[2] ?? '.');
@@ -95,6 +95,15 @@ function identifiantsPris() {
   return pris;
 }
 
+/**
+ * L'espace d'un cadrage : copies/<dépôt>/<identifiant>, à côté du dépôt. Posées
+ * une par une à côté de chaque dépôt, les copies rendaient le répertoire de
+ * travail illisible — 194 parmi 99 dépôts, le 29 novembre 2026.
+ */
+const espaceDe = (id) => join(dirname(racine), 'copies', basename(racine), id);
+/** L'espace qu'une version précédente posait à côté du dépôt : il se reprend encore. */
+const espaceDAvant = (id) => join(dirname(racine), `${basename(racine)}-${id}`);
+
 const pris = identifiantsPris();
 const annee = new Date().getFullYear();
 
@@ -102,8 +111,8 @@ const annee = new Date().getFullYear();
 // qu'on reprend : le rendre plutôt que de refuser, avant même de vérifier si
 // l'identifiant est pris — il l'est forcément, par cet espace-là.
 if (demande) {
-  const dejaLa = join(racine, '..', `${basename(racine)}-${demande}`);
-  if (existsSync(dejaLa)) {
+  const dejaLa = [espaceDe(demande), espaceDAvant(demande)].find((espace) => existsSync(espace));
+  if (dejaLa) {
     console.log(`CADRAGE ${demande}`);
     console.log(`ESPACE ${resolve(dejaLa)}`);
     console.log(`BRANCHE cadrage-${demande}`);
@@ -129,7 +138,7 @@ if (!id) {
 }
 
 const branche = `cadrage-${id}`;
-const chemin = join(racine, '..', `${basename(racine)}-${id}`);
+const chemin = espaceDe(id);
 
 try {
   // Depuis la branche principale distante : partir de la copie locale ferait
