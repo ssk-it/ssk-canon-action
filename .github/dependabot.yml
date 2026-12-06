@@ -9,6 +9,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
+    rebase-strategy: disabled
     directory: /
     schedule:
       interval: weekly
@@ -22,6 +23,7 @@ updates:
   # lui-même une action, consommée par les dépôts cadrés : ce qu'il emploie
   # devient leur dépendance.
   - package-ecosystem: github-actions
+    rebase-strategy: disabled
     directory: /
     schedule:
       interval: monthly
