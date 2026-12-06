@@ -102,6 +102,34 @@ test('a forced identifier already delivered on origin is refused', () => {
   equal(line(prepare(specificationBehind(), id(2)), 'IDENTIFIANT_PRIS'), id(2), 'refusal');
 });
 
+// Where the workspace goes: copies/<repository>/<identifier>, beside the
+// repository. Copies laid next to each repository, one by one, made the
+// working folder unreadable (194 among 99 repositories, 29 November 2026).
+
+test('the workspace goes under copies/<repository>/<identifier>', () => {
+  const clone = specificationBehind();
+  const output = prepare(clone);
+  equal(line(output, 'ESPACE'), join(clone, '..', 'copies', 'referentiel', id(3)), 'workspace');
+  equal(line(output, 'FICHIER'), join(clone, '..', 'copies', 'referentiel', id(3), 'cadrages', id(3), 'cadrage.md'), 'file');
+});
+
+test('a workspace prepared under copies/ is resumed', () => {
+  const clone = specificationBehind();
+  prepare(clone);
+  const output = prepare(clone, id(3));
+  equal(line(output, 'REPRIS'), 'un espace existant', 'resumed');
+  equal(line(output, 'ESPACE'), join(clone, '..', 'copies', 'referentiel', id(3)), 'workspace');
+});
+
+test('a workspace prepared beside the repository, before copies/, is still resumed', () => {
+  const clone = specificationBehind();
+  const before = join(clone, '..', `referentiel-${id(3)}`);
+  git(clone, 'worktree', 'add', '-q', '-b', `cadrage-${id(3)}`, before, 'origin/main');
+  const output = prepare(clone, id(3));
+  equal(line(output, 'REPRIS'), 'un espace existant', 'resumed');
+  equal(line(output, 'ESPACE'), before, 'workspace');
+});
+
 for (const d of folders) rmSync(d, { recursive: true, force: true });
 
 if (failures.length) {
