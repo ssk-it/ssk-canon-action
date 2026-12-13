@@ -41,11 +41,13 @@ Then, in the repository settings:
 
    The same script sets **General → Pull Requests → Automatically delete head branches**: otherwise every cadrage and every propagation leaves its branch behind, and a commit pushed after the merge — never delivered — gets lost among dozens of others. Above all, the référentiel consultation goes through them as work in progress: see [Consult the référentiel before scoping or developing](docs/en/skills.md#consult-the-référentiel-before-scoping-or-developing).
 
-   A setting added to the script only reaches the repositories it is run again on. A second script runs it on every référentiel that `~/.claude/cadrage-canon.json` declares, with the same confirmations, and names at the end those still to be set:
+   A setting added to the script only reaches the repositories it is run again on. A second script runs it on every référentiel that `~/.claude/cadrage-canon.json` declares, and names at the end those still to be set:
 
    ```bash
    outillage/preparer-depots-cadres.sh
    ```
+
+   **One acceptance for the whole run**: its banner announces the référentiels it will go through and the settings it can post, asks « commencer ? » once, then goes through the forty-odd repositories without asking anything more — each step receiving `--noconfirm`. Four questions per repository made more than a hundred identical answers to type for a single upgrade (ssk-it, 13 December 2026). `--dry-run` reads everything, announces each write and makes none: that is how to know what is left to set without touching anything. `--aide` lists the options; `preparer-depot-cadre.sh` carries the same ones.
 
 2. **Runners, for a private repository.** The templates take their runner from the organisation variable `SSK_RUNNER_PRIVE`, visible to private repositories only: without it, every run — one verification per pull request, one propagation per delivery and its hourly retry — runs on GitHub's runners and counts against the organisation's plan. A public repository, and an organisation without the variable, stay on `ubuntu-latest`. A script sets it, once per organisation, and checks that an online runner carries its labels:
 

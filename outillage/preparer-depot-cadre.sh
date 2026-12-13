@@ -29,14 +29,22 @@
 # that still carried a never-delivered commit. A deleted branch stays readable from
 # its pull request, which keeps its commits, and is restored in one click.
 #
-# Usage: outillage/preparer-depot-cadre.sh <organisation>/<repo>
+# Usage: outillage/preparer-depot-cadre.sh [--noconfirm] [--dry-run] <organisation>/<repo>
+#
+#   --noconfirm  answers yes to every confirmation, this one included: one acceptance
+#                decided before the run, for all its writes. Reserved for a run the user
+#                has decided — that is how outillage/preparer-depots-cadres.sh goes
+#                through the forty-odd specifications after a single question;
+#   --dry-run    reads everything, announces each write, makes none;
+#   --aide       the options and their defaults.
 #
 # No credential is asked for: the script goes through the gh session, which must have
 # admin rights on the repo (`gh auth status`). Nothing secret is read or displayed;
 # the body of the writes goes to gh through its standard input.
 #
-# Each write is announced and confirmed before being made; a setting already in place is
-# left as is. The script can therefore be run again.
+# A banner announces the writes, then one global confirmation; each write is announced
+# and confirmed in its turn, unless `--noconfirm`. A setting already in place is left as
+# is. The script can therefore be run again.
 #
 # Requirements: gh, jq.
 
@@ -46,9 +54,49 @@ ok()  { echo "  ✓ $*"; }
 ko()  { echo "  ✗ $*" >&2; exit 1; }
 say() { echo "  · $*"; }
 
+NOCONFIRM=0
+A_BLANC=0
+REPO=""
+ORCHESTRE="${EC_ORCHESTRE:-0}"
+
+aide() {
+    cat <<'FIN'
+Usage : outillage/preparer-depot-cadre.sh [options] <organisation>/<depot>
+
+  --noconfirm  répond oui à chaque confirmation, la globale comprise (défaut : non)
+  --dry-run    lit tout, annonce chaque écriture, n'en fait aucune (défaut : non)
+  --aide       ce message
+FIN
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --noconfirm) NOCONFIRM=1 ;;
+        --dry-run)   A_BLANC=1 ;;
+        --aide|-h|--help) aide; exit 0 ;;
+        -*) ko "option inconnue : $1 — outillage/preparer-depot-cadre.sh --aide" ;;
+        *)  [ -z "${REPO}" ] || ko "un seul dépôt à la fois : $1 en trop"
+            REPO="$1" ;;
+    esac
+    shift
+done
+
+# The confirmation is read on the terminal, never on standard input: a pipe, or a loop
+# that feeds the script, would otherwise answer in the user's place. Without a terminal
+# and without --noconfirm, there is nobody to ask.
+# `-r /dev/tty` is not enough: the file exists and passes the test even where there is
+# no terminal behind it, and the read then fails on « Device not configured ».
+terminal_present() { (: < /dev/tty) 2>/dev/null; }
+
 confirm() {
     local answer
-    read -r -p "  → $* [o/N] " answer
+    if [ "${A_BLANC}" = 1 ]; then
+        echo "  → $* [à blanc : non écrit]"
+        return 1
+    fi
+    [ "${NOCONFIRM}" = 0 ] || return 0
+    terminal_present || ko "pas de terminal pour confirmer — relancer avec --noconfirm, ou --dry-run"
+    read -r -p "  → $* [o/N] " answer < /dev/tty
     [ "${answer}" = "o" ] || [ "${answer}" = "O" ]
 }
 
@@ -56,12 +104,35 @@ for tool in gh jq; do
     command -v "${tool}" >/dev/null || ko "${tool} introuvable"
 done
 
-REPO="${1:-}"
 [[ "${REPO}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
-    || ko "usage : $0 <organisation>/<depot>"
+    || ko "usage : $0 [--noconfirm] [--dry-run] <organisation>/<depot>"
 ORGANISATION="${REPO%%/*}"
 
 gh auth status >/dev/null 2>&1 || ko "gh n'est pas connecté — gh auth login"
+
+# Under an orchestrator the banner comes down to its title: the global question has
+# already been asked, for every repo at once.
+if [ "${ORCHESTRE}" = 1 ]; then
+    echo "Prépare ${REPO}"
+else
+    if [ "${A_BLANC}" = 1 ]; then
+        MODE="à blanc, aucune écriture"
+    elif [ "${NOCONFIRM}" = 1 ]; then
+        MODE="sans confirmation par écriture"
+    else
+        MODE="une confirmation par écriture"
+    fi
+    echo "Prépare le dépôt cadré ${REPO}"
+    say "cible : ${REPO}"
+    say "mode : ${MODE}"
+    say "écrira, si besoin : créer des demandes de fusion, supprimer les branches à la fusion,"
+    say "   autoriser la fusion automatique, et une demande de fusion qui transmet l'identité de l'application"
+    say "ne touche ni les permissions par défaut des workflows, ni les actions autorisées, ni un autre dépôt"
+    if [ "${A_BLANC}" = 0 ] && [ "${NOCONFIRM}" = 0 ]; then
+        confirm "commencer ?" || { say "rien fait"; exit 0; }
+    fi
+fi
+echo
 
 read_permissions() {
     gh api "repos/${REPO}/actions/permissions/workflow" 2>/dev/null \
