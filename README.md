@@ -46,13 +46,15 @@ déclarent dans le workflow.
 
 Puis, dans les réglages du dépôt :
 
-1. **Actions → General → Workflow permissions** : *Read and write
-   permissions*, et *Allow GitHub Actions to create and approve pull
-   requests*. Sans la première, la propagation ne peut rien écrire ; sans la
-   seconde, elle ne peut pas ouvrir sa demande de fusion sur une branche
-   protégée — elle pousse sa branche `propagation/<sha>` puis échoue, et le
-   cadrage fusionné reste sans ses index. Un script les règle et le vérifie,
-   avec la session de `gh` et les droits d'administration du dépôt :
+1. **Actions → General → Workflow permissions** : *Allow GitHub Actions to
+   create and approve pull requests*. Sans elle, la propagation ne peut pas
+   ouvrir sa demande de fusion sur une branche protégée — elle pousse sa
+   branche `propagation/<sha>` puis échoue, et le cadrage fusionné reste sans
+   ses index. Les *Read and write permissions* du dépôt, elles, ne servent
+   pas : les trois modèles déclarent leurs propres `permissions:`, et une
+   organisation qui a choisi *Read repository contents* interdit de toute
+   façon à un dépôt de choisir l'écriture. Un script règle ce réglage et le
+   vérifie, avec la session de `gh` et les droits d'administration du dépôt :
 
    ```bash
    outillage/preparer-depot-cadre.sh <organisation>/<depot>

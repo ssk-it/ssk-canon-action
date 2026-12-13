@@ -1,11 +1,12 @@
 #!/bin/bash
 #
-# Sets up a scoping repo so that the propagation can write and open its pull
+# Sets up a scoping repo so that the propagation can open and merge its pull
 # request, and merged branches do not pile up there — README, « Installation
 # dans un dépôt cadré ».
 #
-#   1. workflows' default permissions read and write, and GitHub Actions
-#      allowed to create pull requests — if the organisation does not forbid it;
+#   1. GitHub Actions allowed to create pull requests — if the organisation does not
+#      forbid it. The default permissions of a workflow are left alone: the templates
+#      declare their own;
 #   2. deletion of a pull request's branch when it is merged;
 #   3. automatic merge allowed, which the propagation asks for on its pull request;
 #   4. the propagation workflow passes the identity of the automation's app
@@ -69,14 +70,21 @@ read_permissions() {
 
 # --- 1. Workflow permissions ------------------------------------------------------------
 
+# Only « create pull requests », which the propagation needs as long as it opens its
+# own with `github.token`. The default permissions of a workflow are deliberately left
+# alone: the three templates declare their `permissions:` themselves, so the repo's
+# default does not reach them — and an organisation that has chosen `read` forbids a
+# repo to choose `write`, which made this script, on ssk-it, offer 41 times a write
+# GitHub would not apply (13 December 2026).
+
 echo "1. Permissions des workflows de ${REPO}"
 CURRENT="$(read_permissions)"
 WRITE="$(jq -r .default_workflow_permissions <<< "${CURRENT}")"
 PULL_REQUESTS="$(jq -r .can_approve_pull_request_reviews <<< "${CURRENT}")"
-say "permissions par défaut : ${WRITE} — créer des demandes de fusion : ${PULL_REQUESTS}"
+say "créer des demandes de fusion : ${PULL_REQUESTS} — permissions par défaut : ${WRITE}, laissées telles quelles"
 
-if [ "${WRITE}" = write ] && [ "${PULL_REQUESTS}" = true ]; then
-    ok "déjà en place : laissé tel quel"
+if [ "${PULL_REQUESTS}" = true ]; then
+    ok "la propagation peut ouvrir sa demande de fusion"
 else
     # An organisation that forbids the setting makes it inapplicable to the repo: GitHub
     # would accept the write with no effect, or refuse it without saying why.
@@ -85,10 +93,11 @@ else
         ko "l'organisation ${ORGANISATION} interdit aux workflows de créer des demandes de fusion — à autoriser d'abord dans ses réglages"
     fi
 
-    say "à écrire : permissions par défaut « write », créer des demandes de fusion « true »"
+    say "à écrire : créer des demandes de fusion « true », les permissions par défaut gardant « ${WRITE} »"
     say "rien d'autre : ni les actions autorisées, ni les autres dépôts"
     if confirm "régler ${REPO} ainsi ?"; then
-        jq -n '{ default_workflow_permissions: "write", can_approve_pull_request_reviews: true }' \
+        jq -n --arg defaut "${WRITE}" \
+            '{ default_workflow_permissions: $defaut, can_approve_pull_request_reviews: true }' \
             | gh api -X PUT "repos/${REPO}/actions/permissions/workflow" --input - >/dev/null \
             || ko "écriture refusée — droits d'administration de ${REPO} manquants ?"
         ok "réglé"
@@ -254,9 +263,8 @@ MISSING=0
 AFTER="$(read_permissions)"
 DELETION="$(branch_deletion)"
 AUTO_MERGE="$(auto_merge)"
-if [ "$(jq -r .default_workflow_permissions <<< "${AFTER}")" = write ] \
-    && [ "$(jq -r .can_approve_pull_request_reviews <<< "${AFTER}")" = true ]; then
-    ok "la propagation peut écrire et ouvrir sa demande de fusion"
+if [ "$(jq -r .can_approve_pull_request_reviews <<< "${AFTER}")" = true ]; then
+    ok "la propagation peut ouvrir sa demande de fusion"
 else
     echo "  ✗ réglage absent : la propagation échouera à ouvrir sa demande de fusion" >&2
     MISSING=1
