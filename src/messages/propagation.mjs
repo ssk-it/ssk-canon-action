@@ -31,6 +31,24 @@ export const propagation = {
     'action-statut-publie': () => 'Statut de contrôle publié sur la demande de propagation.',
     'action-statut-non-publie': () =>
       'Statut de contrôle non publié : la propagation a besoin de la permission statuses: write — reprendre le modèle.',
+    'action-identite-absente': () =>
+      "Demande ouverte avec le jeton du workflow, faute de l'application de l'automatisation : " +
+      'ses contrôles attendront une approbation humaine. Transmettre la variable SSK_CANON_APP_ID ' +
+      'et le secret SSK_CANON_APP_CLE à la propagation — outillage/application-propagation.sh.',
+    'action-identite-indisponible': () =>
+      "Jeton de l'application de l'automatisation refusé — application non installée sur ce dépôt, " +
+      'ou clé SSK_CANON_APP_CLE erronée : demande ouverte avec le jeton du workflow, ' +
+      'ses contrôles attendront une approbation humaine.',
+    'action-fusion-automatique-demandee': () =>
+      'Fusion automatique demandée : la demande se fusionnera une fois les contrôles requis verts.',
+    'action-fusion-automatique-refusee': () =>
+      'Fusion automatique refusée — à autoriser sur le dépôt (outillage/preparer-depot-cadre.sh) : ' +
+      'la demande attend une fusion à la main.',
+    'action-demande-mise-a-jour': (p) =>
+      `Demande de propagation #${p.numero} dépassée par la branche principale : mise à jour.`,
+    'action-demande-non-mise-a-jour': (p) =>
+      `Demande de propagation #${p.numero} dépassée par la branche principale, et sa mise à jour refusée : ` +
+      'la mettre à jour à la main.',
     'action-commit-corps': () => 'Écritures calculées à partir des cadrages livrés.',
     'action-demande-corps': () =>
       'Écritures calculées à partir des cadrages livrés, par la propagation.\n\n' +
@@ -65,6 +83,24 @@ export const propagation = {
     'action-statut-publie': () => 'Check status published on the propagation pull request.',
     'action-statut-non-publie': () =>
       'Check status not published: the propagation needs the statuses: write permission — update from the template.',
+    'action-identite-absente': () =>
+      'Pull request opened with the workflow token, for lack of the automation’s app: ' +
+      'its checks will wait for a human’s approval. Pass the SSK_CANON_APP_ID variable ' +
+      'and the SSK_CANON_APP_CLE secret to the propagation — outillage/application-propagation.sh.',
+    'action-identite-indisponible': () =>
+      'Token of the automation’s app refused — app not installed on this repo, ' +
+      'or wrong SSK_CANON_APP_CLE key: pull request opened with the workflow token, ' +
+      'its checks will wait for a human’s approval.',
+    'action-fusion-automatique-demandee': () =>
+      'Automatic merge requested: the pull request will merge once the required checks are green.',
+    'action-fusion-automatique-refusee': () =>
+      'Automatic merge refused — to allow on the repo (outillage/preparer-depot-cadre.sh): ' +
+      'the pull request waits for a merge by hand.',
+    'action-demande-mise-a-jour': (p) =>
+      `Propagation pull request #${p.numero} overtaken by the main branch: updated.`,
+    'action-demande-non-mise-a-jour': (p) =>
+      `Propagation pull request #${p.numero} overtaken by the main branch, and its update refused: ` +
+      'update it by hand.',
     'action-commit-corps': () => 'Writes computed from the delivered scopings.',
     'action-demande-corps': () =>
       'Writes computed from the delivered scopings, by the propagation.\n\n' +
