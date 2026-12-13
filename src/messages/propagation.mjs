@@ -27,6 +27,10 @@ export const propagation = {
       `Vérification non lancée : « ${p.workflow} » doit accepter workflow_dispatch, ` +
       'et la propagation avoir la permission actions: write — reprendre les modèles. ' +
       "D'ici là, fermer puis rouvrir la demande la déclenche.",
+    'action-statut-description': () => 'Écritures vérifiées par la propagation, dans le même lancement.',
+    'action-statut-publie': () => 'Statut de contrôle publié sur la demande de propagation.',
+    'action-statut-non-publie': () =>
+      'Statut de contrôle non publié : la propagation a besoin de la permission statuses: write — reprendre le modèle.',
     'action-commit-corps': () => 'Écritures calculées à partir des cadrages livrés.',
     'action-demande-corps': () =>
       'Écritures calculées à partir des cadrages livrés, par la propagation.\n\n' +
@@ -57,6 +61,10 @@ export const propagation = {
       `Verification not started: “${p.workflow}” must accept workflow_dispatch, ` +
       'and the propagation needs the actions: write permission — update from the templates. ' +
       'Until then, closing and reopening the pull request triggers it.',
+    'action-statut-description': () => 'Writes verified by the propagation, in the same run.',
+    'action-statut-publie': () => 'Check status published on the propagation pull request.',
+    'action-statut-non-publie': () =>
+      'Check status not published: the propagation needs the statuses: write permission — update from the template.',
     'action-commit-corps': () => 'Writes computed from the delivered scopings.',
     'action-demande-corps': () =>
       'Writes computed from the delivered scopings, by the propagation.\n\n' +

@@ -50,6 +50,24 @@ test('the action runs the check on the branch of the pull request it has just op
   isTrue(launch > opening, 'the action does not run the check after opening the pull request');
 });
 
+test('the propagation may publish a commit status', () => {
+  isTrue(propagation.permissions?.statuses === 'write', 'the propagation template does not declare `statuses: write`');
+});
+
+// The check the main branch requires does not run on a pull request opened by
+// the automation's token (no workflow, or `action_required`): the action
+// publishes it itself, on the head of the branch it has just created — never
+// elsewhere — and only once its own verification has succeeded.
+test('the action publishes the required status on the head of the branch it created, after opening it', () => {
+  const opening = action.indexOf('gh pr create');
+  const publish = action.indexOf('statuses/${HEAD_SHA}');
+  isTrue(action.includes('HEAD_SHA=$(git rev-parse HEAD)'), 'the status is not published on the head of the created branch');
+  isTrue(publish > opening && opening > 0, 'the action does not publish a commit status after opening the pull request');
+  isTrue(/context=\"\$\{\{ inputs\.statut-verification \}\}\"|context="\$\{\{ inputs\.statut-verification \}\}"/.test(action), 'the status context is not the `statut-verification` input');
+  isTrue(/statut-verification:[\s\S]*?default: verifier/.test(action), 'the input defaults to something other than `verifier`');
+  isTrue(!/state=(failure|error|pending)/.test(action), 'the action must publish success only');
+});
+
 const roadmapItems = loadYaml(read('modeles/pistes-depot-cadre.yml'));
 const RUNNER = "${{ vars.SSK_RUNNER_PRIVE && fromJSON(vars.SSK_RUNNER_PRIVE) || 'ubuntu-latest' }}";
 

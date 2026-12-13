@@ -62,11 +62,22 @@ inputs:
   verification:
     description: >
       Le workflow de vérification du dépôt cadré, par son nom ou son fichier.
-      La propagation le lance sur la demande de fusion qu'elle ouvre, qui sinon
-      n'en déclencherait aucun. Par son nom par défaut : le modèle d'ici et
+      La propagation le lance sur la branche de la demande de fusion qu'elle ouvre
+      (un jeton d'automatisation n'y déclenche rien de lui-même). Par son nom par défaut : le modèle d'ici et
       celui que pose Skanon le partagent, sous deux noms de fichier différents.
     required: false
     default: Vérification du référentiel
+
+  statut-verification:
+    description: >
+      Le nom du contrôle que la branche principale exige (le contexte du
+      `required_status_checks` de sa protection). La propagation le publie en
+      statut de commit sur la tête de la demande qu'elle ouvre, une fois sa
+      propre vérification réussie : cette demande, ouverte par le jeton de
+      l'automatisation, ne déclenche sinon aucun contrôle. Demande la permission
+      `statuses: write`.
+    required: false
+    default: verifier
 
   jeton-referentiels-cites:
     description: >
@@ -253,12 +264,29 @@ runs:
           --body "$(say action-demande-corps)"
 
         # A pull request opened by the automation's token triggers no
-        # workflow: GitHub creates none for any event of that token, except
-        # `workflow_dispatch`. The check the main branch requires is therefore
-        # launched from here, on the pull request's branch; without it, the
-        # pull request would stay blocked until it is closed and reopened.
-        # A repo whose workflows predate this launch refuses it: we say so,
-        # without failing a propagation already pushed.
+        # workflow — or one that waits for a manual approval
+        # (`action_required`) — so the check the main branch requires would
+        # never exist and the pull request would stay blocked. Two means,
+        # independent of each other:
+        #
+        # 1. the status itself, published here on the head of the branch just
+        #    created. The previous step has verified, in this same run, what
+        #    this branch carries — it is the only commit this pull request
+        #    holds, and a failed verification stops the action before this
+        #    point: a green status is never published for a failed
+        #    propagation. Never on another commit or another pull request.
+        # 2. the verification workflow, launched on the branch, which gives the
+        #    real check where the repo's workflow accepts `workflow_dispatch`.
+        HEAD_SHA=$(git rev-parse HEAD)
+        if gh api "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+             -f state=success \
+             -f context="${{ inputs.statut-verification }}" \
+             -f description="$(say action-statut-description)" >/dev/null; then
+          say action-statut-publie
+        else
+          echo "::warning::$(say action-statut-non-publie)"
+        fi
+
         if gh workflow run "${{ inputs.verification }}" --ref "$BRANCH"; then
           say action-verification-lancee
         else

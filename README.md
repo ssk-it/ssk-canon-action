@@ -81,15 +81,7 @@ Puis, dans les réglages du dépôt :
    vérification comme contrôle requis. Sans cela, elle signale sans bloquer, et
    un cadrage incohérent peut être livré.
 
-La demande de propagation, ouverte par le jeton de l'automatisation, ne
-déclenche aucun workflow : GitHub n'en crée pour aucun événement de ce jeton,
-sauf `workflow_dispatch`. La propagation lance donc elle-même la vérification
-sur la branche de sa demande — d'où `workflow_dispatch` dans le modèle de
-vérification, et `actions: write` dans celui de la propagation. Un dépôt
-installé avant ce lancement garde des demandes bloquées, faute du contrôle
-requis : la propagation le signale, et reprendre les deux modèles y remédie.
-L'entrée `verification` de l'action désigne le workflow, par son nom —
-« Vérification du référentiel » par défaut — ou par son fichier.
+La demande de propagation, ouverte par le jeton de l'automatisation, ne déclenche aucun contrôle d'elle-même : GitHub ne crée aucun workflow pour un événement de ce jeton (sauf `workflow_dispatch`), ou en crée un qui attend une approbation manuelle (`action_required`). La propagation publie donc elle-même, en statut de commit, le contrôle que la branche principale exige (`verifier` par défaut, entrée `statut-verification`), sur la tête de la branche qu'elle vient de créer et seulement là, après avoir vérifié dans le même lancement ce qu'elle a écrit — une propagation en échec n'en publie jamais. Elle lance aussi le workflow de vérification sur cette branche quand le dépôt le permet (`workflow_dispatch` dans le modèle de vérification). Aucun secret ni réglage de plus : le dépôt qui suit `@main` n'a qu'à ajouter `statuses: write` aux permissions de son `propagation.yml` (le modèle `modeles/propagation-depot-cadre.yml` le porte) ; sans elle, la propagation le dit en avertissement et la demande reste bloquée comme avant. L'entrée `verification` désigne le workflow de vérification, par son nom — « Vérification du référentiel » par défaut — ou par son fichier.
 
 ### Branche protégée : la clé de déploiement
 
