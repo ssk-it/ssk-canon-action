@@ -329,12 +329,29 @@ echo
 
 # --- 5. Read-only check -----------------------------------------------------------------
 
+# A setting just written is not read back as « true » at once: the API answered
+# `allow_auto_merge: false` on the very next read for seven repos of one run, which
+# reported them as unset although the write had gone through (13 December 2026). The
+# questions used to leave enough time between the write and the check; --noconfirm took
+# it away. A setting really absent costs four seconds here, once.
+reread_until_true() {
+    local read_it="$1" value attempt
+    for attempt in 1 2 3; do
+        value="$("${read_it}")"
+        [ "${value}" != true ] || break
+        [ "${attempt}" = 3 ] || sleep 2
+    done
+    echo "${value}"
+}
+
+permissions_pull_requests() { read_permissions | jq -r .can_approve_pull_request_reviews; }
+
 echo "5. Vérification"
 MISSING=0
-AFTER="$(read_permissions)"
-DELETION="$(branch_deletion)"
-AUTO_MERGE="$(auto_merge)"
-if [ "$(jq -r .can_approve_pull_request_reviews <<< "${AFTER}")" = true ]; then
+PULL_REQUESTS_AFTER="$(reread_until_true permissions_pull_requests)"
+DELETION="$(reread_until_true branch_deletion)"
+AUTO_MERGE="$(reread_until_true auto_merge)"
+if [ "${PULL_REQUESTS_AFTER}" = true ]; then
     ok "la propagation peut ouvrir sa demande de fusion"
 else
     echo "  ✗ réglage absent : la propagation échouera à ouvrir sa demande de fusion" >&2
