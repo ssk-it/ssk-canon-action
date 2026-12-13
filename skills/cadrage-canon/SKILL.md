@@ -184,7 +184,10 @@ qu'il change.
 
 Le script crée une **copie liée** du dépôt : un répertoire et une branche à soi,
 sur le même dépôt Git. Deux sessions n'entrent donc jamais en conflit, et le
-clone d'origine reste sur sa branche principale.
+clone d'origine reste sur sa branche principale. La copie se range dans
+`copies/<dépôt>/<id>`, à côté du dépôt, et non plus en `<dépôt>-<id>` : posées
+une par une à côté de chaque dépôt, les copies rendaient le répertoire de
+travail illisible. Un espace préparé à l'ancienne place se reprend encore.
 
 Pour reprendre un cadrage commencé, ou en imposer l'identifiant :
 
