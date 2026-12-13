@@ -67,11 +67,13 @@ Puis, dans les réglages du dépôt :
    parcourt comme des travaux en cours : voir [Consulter
    le référentiel avant de cadrer ou de développer](docs/skills.md#consulter-le-référentiel-avant-de-cadrer-ou-de-développer).
 
-   Un réglage ajouté au script n'atteint que les dépôts sur lesquels on le relance. Un second script le passe sur chaque référentiel que déclare `~/.claude/cadrage-canon.json`, avec les mêmes confirmations, et nomme à la fin ceux qui restent à régler :
+   Un réglage ajouté au script n'atteint que les dépôts sur lesquels on le relance. Un second script le passe sur chaque référentiel que déclare `~/.claude/cadrage-canon.json`, et nomme à la fin ceux qui restent à régler :
 
    ```bash
    outillage/preparer-depots-cadres.sh
    ```
+
+   **Une seule acceptation pour tout le lancement** : son bandeau annonce les référentiels qu'il va parcourir et les réglages qu'il peut poser, demande une fois « commencer ? », puis traverse la quarantaine de dépôts sans plus rien demander — chaque étape recevant `--noconfirm`. Quatre questions par dépôt faisaient plus de cent réponses identiques à taper pour une seule mise à niveau (ssk-it, le 13 décembre 2026). `--dry-run` lit tout, annonce chaque écriture et n'en fait aucune : c'est la façon de savoir ce qu'il reste à régler sans rien toucher. `--aide` liste les options ; `preparer-depot-cadre.sh` porte les mêmes.
 
 2. **Les runners, pour un dépôt privé.** Les modèles tirent leur runner de la variable d'organisation `SSK_RUNNER_PRIVE`, visible des seuls dépôts privés : sans elle, chaque exécution — une vérification par demande de fusion, une propagation par livraison et sa reprise toutes les heures — tourne sur les runners de GitHub et se décompte du forfait de l'organisation. Un dépôt public, et une organisation sans la variable, restent sur `ubuntu-latest`. Un script la pose, une fois par organisation, et vérifie qu'un runner en ligne porte ses labels :
 
