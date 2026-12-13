@@ -33,7 +33,7 @@ The third one checks the tracks (*pistes*): see [Linking tracks](docs/en/pistes.
 
 Then, in the repository settings:
 
-1. **Actions → General → Workflow permissions**: *Read and write permissions*, and *Allow GitHub Actions to create and approve pull requests*. Without the first, the propagation cannot write anything; without the second, it cannot open its pull request on a protected branch — it pushes its `propagation/<sha>` branch then fails, and the merged cadrage is left without its indexes. A script sets them and checks them, with the `gh` session and admin rights on the repository:
+1. **Actions → General → Workflow permissions**: *Allow GitHub Actions to create and approve pull requests*. Without it, the propagation cannot open its pull request on a protected branch — it pushes its `propagation/<sha>` branch then fails, and the merged cadrage is left without its indexes. The repository's *Read and write permissions* are of no use: the three templates declare their own `permissions:`, and an organisation that has chosen *Read repository contents* forbids a repository to choose write anyway. A script sets that one setting and checks it, with the `gh` session and admin rights on the repository:
 
    ```bash
    outillage/preparer-depot-cadre.sh <organisation>/<depot>
